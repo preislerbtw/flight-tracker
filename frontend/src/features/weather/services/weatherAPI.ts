@@ -1,8 +1,9 @@
+import type { WeatherData } from '../../../types';
 
 const WEATHER_BASE = 'https://api.open-meteo.com/v1/forecast';
 
-// mapeamento dos códigos WMO de clima para emoji + descrição
-const WMO_CODES = {
+// códigos WMO de clima → emoji + descrição
+const WMO_CODES: Record<number, { icon: string; desc: string }> = {
   0:  { icon: '☀️',  desc: 'Céu limpo' },
   1:  { icon: '🌤️', desc: 'Principalmente limpo' },
   2:  { icon: '⛅',  desc: 'Parcialmente nublado' },
@@ -24,13 +25,21 @@ const WMO_CODES = {
   99: { icon: '⛈️', desc: 'Tempestade com granizo' },
 };
 
-// busca condições atuais de clima por coordenadas
+interface OpenMeteoResponse {
+  current: {
+    temperature_2m: number;
+    apparent_temperature: number;
+    relative_humidity_2m: number;
+    wind_speed_10m: number;
+    weather_code: number;
+  };
+}
 
-async function getWeatherByCoords(lat, lon, cityName = '') {
+async function getWeatherByCoords(lat: number, lon: number, cityName = ''): Promise<WeatherData> {
   const params = new URLSearchParams({
-    latitude:  lat,
-    longitude: lon,
-    current:   [
+    latitude: String(lat),
+    longitude: String(lon),
+    current: [
       'temperature_2m',
       'apparent_temperature',
       'relative_humidity_2m',
@@ -42,31 +51,25 @@ async function getWeatherByCoords(lat, lon, cityName = '') {
   });
 
   const response = await fetch(`${WEATHER_BASE}?${params}`);
+  if (!response.ok) throw new Error(`Erro ao buscar clima: ${response.status}`);
 
-  if (!response.ok) {
-    throw new Error(`Erro ao buscar clima: ${response.status}`);
-  }
-
-  const data = await response.json();
+  const data = (await response.json()) as OpenMeteoResponse;
   const current = data.current;
   const code = current.weather_code;
-  const weatherInfo = WMO_CODES[code] || { icon: '🌡️', desc: 'Clima variável' };
+  const info = WMO_CODES[code] ?? { icon: '🌡️', desc: 'Clima variável' };
 
   return {
-    temperature:    Math.round(current.temperature_2m),
-    feelsLike:      Math.round(current.apparent_temperature),
-    humidity:       current.relative_humidity_2m,
-    windSpeed:      Math.round(current.wind_speed_10m),
-    weatherCode:    code,
-    icon:           weatherInfo.icon,
-    description:    weatherInfo.desc,
-    city:           cityName,
+    temperature: Math.round(current.temperature_2m),
+    feelsLike: Math.round(current.apparent_temperature),
+    humidity: current.relative_humidity_2m,
+    windSpeed: Math.round(current.wind_speed_10m),
+    weatherCode: code,
+    icon: info.icon,
+    description: info.desc,
+    city: cityName,
     lat,
     lon,
   };
 }
 
-export const WeatherAPI = {
-  getWeatherByCoords,
-  WMO_CODES,
-};
+export const WeatherAPI = { getWeatherByCoords, WMO_CODES };

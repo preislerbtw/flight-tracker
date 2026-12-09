@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
-import { AircraftInfoAPI } from '../services/aircraftInfoAPI.js';
+import { useEffect, useState } from 'react';
+import type { AircraftInfo, AircraftPhoto } from '../../../types';
+import { AircraftInfoAPI } from '../services/aircraftInfoAPI';
 
-export function useAircraftInfo(icao24) {
-  const [info, setInfo]       = useState(null);
-  const [photo, setPhoto]     = useState(null);
+export function useAircraftInfo(icao24: string | null | undefined) {
+  const [info, setInfo] = useState<AircraftInfo | null>(null);
+  const [photo, setPhoto] = useState<AircraftPhoto | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
