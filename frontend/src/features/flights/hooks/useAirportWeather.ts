@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
-import { AirportInfoAPI } from '../services/airportInfoAPI.js';
+import { useEffect, useState } from 'react';
+import type { Metar, Taf } from '../../../types';
+import { AirportInfoAPI } from '../services/airportInfoAPI';
 
-export function useAirportWeather(icaoCode) {
-  const [metar, setMetar]     = useState(null);
-  const [taf, setTaf]         = useState(null);
+export function useAirportWeather(icaoCode: string | null | undefined) {
+  const [metar, setMetar] = useState<Metar | null>(null);
+  const [taf, setTaf] = useState<Taf | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
