@@ -1,11 +1,14 @@
 import { useState } from 'react';
 
-export function ShareButton({ getShareLink }) {
+interface Props {
+  getShareLink: () => string;
+}
+
+export function ShareButton({ getShareLink }: Props) {
   const [copied, setCopied] = useState(false);
 
   const handleShare = async () => {
-    const link = getShareLink();
-    await navigator.clipboard.writeText(link);
+    await navigator.clipboard.writeText(getShareLink());
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

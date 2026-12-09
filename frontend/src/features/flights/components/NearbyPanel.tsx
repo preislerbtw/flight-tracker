@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react';
-import { useGeolocation }    from '../../../shared/hooks/useGeolocation.js';
-import { useNearbyFlights, RADIUS_OPTIONS } from '../hooks/useNearbyFlights.js';
+import type { Flight } from '../../../types';
+import { useGeolocation } from '../../../shared/hooks/useGeolocation';
+import { RADIUS_OPTIONS, useNearbyFlights } from '../hooks/useNearbyFlights';
 
-export function NearbyPanel({ flights, onSelectFlight, onClose, onPassingNow }) {
+interface Props {
+  flights: Flight[];
+  onSelectFlight: (flight: Flight) => void;
+  onClose: () => void;
+  onPassingNow?: (flight: Flight) => void;
+}
+
+export function NearbyPanel({ flights, onSelectFlight, onClose, onPassingNow }: Props) {
   const { position, error, loading, requestLocation } = useGeolocation();
 
   const {
@@ -17,8 +25,8 @@ export function NearbyPanel({ flights, onSelectFlight, onClose, onPassingNow }) 
     requestLocation();
   }, []);
 
-  // dispara alerta de "passando agora" pro toast do App
-  const notifiedRef = useRef(new Set());
+  // dispara alerta de "passando agora" para o toast do App
+  const notifiedRef = useRef(new Set<string>());
   useEffect(() => {
     passingNow.forEach((f) => {
       if (!notifiedRef.current.has(f.icao24)) {
@@ -106,7 +114,7 @@ export function NearbyPanel({ flights, onSelectFlight, onClose, onPassingNow }) 
                     <span className="badge">{f.distanceKm.toFixed(1)} km</span>
                   </div>
                   <div style={{ fontSize: 11, color: 'var(--color-text-muted)' }}>
-                    {f.originCountry} · {Math.round((f.baroAltitude ?? 0))} m ·{' '}
+                    {f.originCountry} · {Math.round(f.baroAltitude ?? 0)} m ·{' '}
                     {Math.round((f.velocity ?? 0) * 3.6)} km/h
                   </div>
                 </div>

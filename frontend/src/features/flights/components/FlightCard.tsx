@@ -1,24 +1,28 @@
 // card de resumo de voo na sidebar
 
-import { Formatters } from '../../../shared/utils/formatters.js';
-import { RouteAPI } from '../services/routeAPI.js';
+import type { Flight } from '../../../types';
+import { Formatters } from '../../../shared/utils/formatters';
+import { RouteAPI } from '../services/routeAPI';
 
-export function FlightCard({ flight, isActive, onSelect, onFavoriteToggle, isFav }) {
-  const status   = Formatters.getFlightStatus(flight);
-  const speed    = Formatters.formatSpeed(flight.velocity);
+interface Props {
+  flight: Flight;
+  isActive: boolean;
+  onSelect: (flight: Flight) => void;
+  onFavoriteToggle: (flight: Flight) => void;
+  isFav: boolean;
+}
+
+export function FlightCard({ flight, isActive, onSelect, onFavoriteToggle, isFav }: Props) {
+  const status = Formatters.getFlightStatus(flight);
+  const speed = Formatters.formatSpeed(flight.velocity);
   const altitude = Formatters.formatAltitude(flight.baroAltitude);
-  const heading  = Formatters.degreesToCardinal(flight.trueTrack);
-  
+  const heading = Formatters.degreesToCardinal(flight.trueTrack);
+
   const cachedRoute = RouteAPI.getCachedRoute(flight.callsign);
   const dep = cachedRoute?.departure;
   const arr = cachedRoute?.arrival;
   const depInfo = cachedRoute?.departureInfo;
   const arrInfo = cachedRoute?.arrivalInfo;
-
-  function handleFavClick(e) {
-    e.stopPropagation();
-    onFavoriteToggle(flight);
-  }
 
   return (
     <div
@@ -26,25 +30,23 @@ export function FlightCard({ flight, isActive, onSelect, onFavoriteToggle, isFav
       onClick={() => onSelect(flight)}
       role="button"
       tabIndex={0}
-      onKeyDown={e => e.key === 'Enter' && onSelect(flight)}
+      onKeyDown={(e) => e.key === 'Enter' && onSelect(flight)}
     >
-      {/* header: callsign + ações */}
       <div className="flight-card__header">
-        <span className="flight-card__callsign">
-          {flight.callsign || flight.icao24}
-        </span>
+        <span className="flight-card__callsign">{flight.callsign || flight.icao24}</span>
 
         <div className="flight-card__actions">
-          {/* badge de status */}
           <span className={`badge badge--${status.cls}`}>
             {status.cls === 'active' && <span className="live-dot" />}
             {status.label}
           </span>
 
-          {/* botão favorito */}
           <button
             className={`btn btn--icon ${isFav ? 'active' : ''}`}
-            onClick={handleFavClick}
+            onClick={(e) => {
+              e.stopPropagation();
+              onFavoriteToggle(flight);
+            }}
             title={isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
             style={{ marginLeft: 4 }}
           >
@@ -57,7 +59,6 @@ export function FlightCard({ flight, isActive, onSelect, onFavoriteToggle, isFav
         </div>
       </div>
 
-      {/* rota origem → destino */}
       <div className="flight-card__route">
         <div className="flight-card__airport">
           <div className="flight-card__iata">
@@ -86,7 +87,6 @@ export function FlightCard({ flight, isActive, onSelect, onFavoriteToggle, isFav
         </div>
       </div>
 
-      {/* status: velocidade, altitude, ICAO */}
       <div className="flight-card__footer">
         <div className="flight-card__stat">
           <span className="flight-card__stat-label">Vel.</span>

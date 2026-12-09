@@ -1,22 +1,24 @@
-// ===================================================
-// components/SearchBar.jsx
-// Barra de busca por número do voo
-// ===================================================
+// barra de busca por número do voo
 
-import { useState, useRef } from 'react';
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 
-export function SearchBar({ onSearch, loading }) {
+interface Props {
+  onSearch: (callsign: string) => void;
+  loading: boolean;
+}
+
+export function SearchBar({ onSearch, loading }: Props) {
   const [value, setValue] = useState('');
-  const inputRef = useRef(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  function handleSubmit(e) {
+  function handleSubmit(e: FormEvent) {
     e.preventDefault();
     const trimmed = value.trim();
     if (!trimmed || loading) return;
     onSearch(trimmed);
   }
 
-  function handleKeyDown(e) {
+  function handleKeyDown(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'Escape') {
       setValue('');
       inputRef.current?.blur();
@@ -26,7 +28,6 @@ export function SearchBar({ onSearch, loading }) {
   return (
     <form className="search-bar" onSubmit={handleSubmit}>
       <div className="search-bar__input-wrap">
-        {/* Ícone de busca */}
         <svg className="search-bar__icon" width="15" height="15" viewBox="0 0 24 24"
              fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
           <circle cx="11" cy="11" r="8"/>
@@ -39,19 +40,15 @@ export function SearchBar({ onSearch, loading }) {
           type="text"
           placeholder="Buscar voo  (ex: TAM3271, GLO1234)"
           value={value}
-          onChange={e => setValue(e.target.value.toUpperCase())}
+          onChange={(e) => setValue(e.target.value.toUpperCase())}
           onKeyDown={handleKeyDown}
           maxLength={8}
           autoComplete="off"
-          spellCheck="false"
+          spellCheck={false}
         />
       </div>
 
-      <button
-        className="search-bar__btn"
-        type="submit"
-        disabled={!value.trim() || loading}
-      >
+      <button className="search-bar__btn" type="submit" disabled={!value.trim() || loading}>
         {loading ? (
           <div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} />
         ) : (

@@ -1,9 +1,16 @@
-import { useState, useEffect } from 'react';
-import { WeatherAPI } from '../services/weatherAPI.js';
+import { useEffect, useState } from 'react';
+import type { WeatherData } from '../../../types';
+import { WeatherAPI } from '../services/weatherAPI';
 
-export function WeatherWidget({ lat, lon, cityName }) {
-  const [weather, setWeather]   = useState(null);
-  const [loading, setLoading]   = useState(false);
+interface Props {
+  lat: number;
+  lon: number;
+  cityName?: string;
+}
+
+export function WeatherWidget({ lat, lon, cityName }: Props) {
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!lat || !lon) return;
@@ -30,9 +37,7 @@ export function WeatherWidget({ lat, lon, cityName }) {
     return (
       <div className="weather-widget">
         <div className="spinner" style={{ width: 16, height: 16 }} />
-        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
-          Carregando clima…
-        </span>
+        <span style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>Carregando clima…</span>
       </div>
     );
   }

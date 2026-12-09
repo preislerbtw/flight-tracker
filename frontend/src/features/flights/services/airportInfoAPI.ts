@@ -1,27 +1,16 @@
-const BASE = '/aviationweather';
+import type { Metar, Taf } from '../../../types';
+import { apiOrNull } from '../../../shared/lib/api';
 
-async function getMetar(icaoCode) {
+async function fetchOrNull<T>(icaoCode: string | null | undefined, kind: 'metar' | 'taf'): Promise<T | null> {
   if (!icaoCode) return null;
   try {
-    const res = await fetch(`${BASE}/metar?ids=${icaoCode}&format=json`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data?.[0] || null;
+    return await apiOrNull<T>(`/api/airports/${icaoCode.toUpperCase()}/${kind}`);
   } catch {
     return null;
   }
 }
 
-async function getTaf(icaoCode) {
-  if (!icaoCode) return null;
-  try {
-    const res = await fetch(`${BASE}/taf?ids=${icaoCode}&format=json`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data?.[0] || null;
-  } catch {
-    return null;
-  }
-}
-
-export const AirportInfoAPI = { getMetar, getTaf };
+export const AirportInfoAPI = {
+  getMetar: (icao: string | null | undefined) => fetchOrNull<Metar>(icao, 'metar'),
+  getTaf: (icao: string | null | undefined) => fetchOrNull<Taf>(icao, 'taf'),
+};

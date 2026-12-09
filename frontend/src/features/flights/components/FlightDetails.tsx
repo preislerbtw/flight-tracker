@@ -1,58 +1,59 @@
 import { useState } from 'react';
-import { Formatters } from '../../../shared/utils/formatters.js';
-import { WeatherWidget } from '../../weather/components/WeatherWidget.jsx';
-import { AirportWeatherPanel } from './AirportWeatherPanel.jsx';
-import { AircraftInfoPanel } from './AircraftInfoPanel.jsx';
+import type { Flight, FlightRoute } from '../../../types';
+import { Formatters } from '../../../shared/utils/formatters';
+import { WeatherWidget } from '../../weather/components/WeatherWidget';
+import { AircraftInfoPanel } from './AircraftInfoPanel';
+import { AirportWeatherPanel } from './AirportWeatherPanel';
 
-export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route, loadingRoute }) {
-  const [showAirportInfo, setShowAirportInfo] = useState(null);
+interface Props {
+  flight: Flight | null;
+  onClose: () => void;
+  onFavoriteToggle: (flight: Flight) => void;
+  isFav: boolean;
+  route: FlightRoute | null;
+  loadingRoute: boolean;
+}
+
+function formatTime(isoStr: string | null | undefined): string | null {
+  if (!isoStr) return null;
+  try {
+    return new Date(isoStr).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return null;
+  }
+}
+
+export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route, loadingRoute }: Props) {
+  const [showAirportInfo, setShowAirportInfo] = useState<'dep' | 'arr' | null>(null);
   const [showAircraftInfo, setShowAircraftInfo] = useState(false);
 
   if (!flight) return null;
 
-  const status   = Formatters.getFlightStatus(flight);
+  const status = Formatters.getFlightStatus(flight);
   const speedKmh = Formatters.msToKmh(flight.velocity);
-  const altFt    = Formatters.metersToFeet(flight.baroAltitude);
-  const heading  = Formatters.degreesToCardinal(flight.trueTrack);
+  const altFt = Formatters.metersToFeet(flight.baroAltitude);
+  const heading = Formatters.degreesToCardinal(flight.trueTrack);
 
   function getVerticalIcon() {
-    const vr = flight.verticalRate;
+    const vr = flight!.verticalRate;
     if (!vr || Math.abs(vr) < 0.5) return '→ Cruzeiro';
     return vr > 0 ? '↑ Subindo' : '↓ Descendo';
   }
 
-  // dados de rota do aviao
   const dep = route?.departure;
   const arr = route?.arrival;
   const depInfo = route?.departureInfo;
   const arrInfo = route?.arrivalInfo;
 
-  // calcula progresso se temos coords de origem e destino
-  const depLat = dep?.lat ?? depInfo?.lat;
-  const depLon = dep?.lon ?? depInfo?.lon;
-  const arrLat = arr?.lat ?? arrInfo?.lat;
-  const arrLon = arr?.lon ?? arrInfo?.lon;
-
+  // progresso se tivermos coordenadas de origem e destino
   const progress = Formatters.flightProgress(
     flight.latitude, flight.longitude,
-    depLat, depLon,
-    arrLat, arrLon,
+    dep?.lat ?? depInfo?.lat, dep?.lon ?? depInfo?.lon,
+    arr?.lat ?? arrInfo?.lat, arr?.lon ?? arrInfo?.lon,
   );
 
-  // atraso em minutos 
-  const depDelay = dep?.delay;
-  const arrDelay = arr?.delay;
-
-  function formatTime(isoStr) {
-    if (!isoStr) return null;
-    try {
-      return new Date(isoStr).toLocaleTimeString('pt-BR', {
-        hour: '2-digit', minute: '2-digit',
-      });
-    } catch (error) {
-      return null;
-    }
-  }
+  const depDelay = dep?.delay ?? 0;
+  const arrDelay = arr?.delay ?? 0;
 
   return (
     <div className="flight-details">
@@ -67,9 +68,7 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
             </div>
             <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 2 }}>
               <>
-                {route?.airline
-                  ? `${route.airline} · `
-                  : `${flight.originCountry} · `}
+                {route?.airline ? `${route.airline} · ` : `${flight.originCountry} · `}
                 ICAO: {flight.icao24?.toUpperCase()}
               </>
               <button
@@ -143,7 +142,7 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
       {/* ── linha de rota ── */}
       <div className="flight-details__route">
 
-        {/* origem do voo */}
+        {/* origem */}
         <div className="route-airport">
           {loadingRoute ? (
             <div className="route-airport__iata" style={{ fontSize: 14 }}>
@@ -184,14 +183,11 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
           <div className="route-airport__time" style={{ marginTop: 4 }}>Partida</div>
         </div>
 
-        {/* barra de progresso central */}
+        {/* barra de progresso */}
         <div className="route-middle">
           <span className="route-middle__plane">✈</span>
           <div className="route-middle__bar">
-            <div
-              className="route-middle__progress"
-              style={{ width: `${progress ?? 45}%` }}
-            />
+            <div className="route-middle__progress" style={{ width: `${progress ?? 45}%` }} />
           </div>
           <span className="route-middle__pct">
             {progress != null ? `${progress}% percorrido` : 'Em trânsito'}
@@ -239,7 +235,7 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
         </div>
       </div>
 
-      {/* ── painel meteorológico do aeroporto (METAR/TAF) ── */}
+      {/* ── METAR/TAF do aeroporto ── */}
       {showAirportInfo === 'dep' && dep?.icao && (
         <AirportWeatherPanel icaoCode={dep.icao} label="Partida" />
       )}
@@ -247,10 +243,8 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
         <AirportWeatherPanel icaoCode={arr.icao} label="Destino" />
       )}
 
-      {/* ── painel de informações da aeronave ── */}
-      {showAircraftInfo && (
-        <AircraftInfoPanel icao24={flight.icao24} />
-      )}
+      {/* ── dados da aeronave ── */}
+      {showAircraftInfo && <AircraftInfoPanel icao24={flight.icao24} />}
 
       {/* ── clima na posição atual do voo ── */}
       {flight.latitude && flight.longitude && (
@@ -261,7 +255,7 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
         />
       )}
 
-      {/* ── coordenadas, squawk, ultimo contato ── */}
+      {/* ── coordenadas, squawk, último contato ── */}
       <div style={{
         marginTop: 12,
         display: 'flex',
@@ -276,9 +270,7 @@ export function FlightDetails({ flight, onClose, onFavoriteToggle, isFav, route,
           {Formatters.formatCoord(flight.longitude, 'lon')}
         </span>
         {flight.squawk && <span>🔊 Squawk: {flight.squawk}</span>}
-        {flight.lastContact && (
-          <span>🕐 {Formatters.formatTimestamp(flight.lastContact)}</span>
-        )}
+        {flight.lastContact && <span>🕐 {Formatters.formatTimestamp(flight.lastContact)}</span>}
         {route?.status && (
           <span style={{ marginLeft: 'auto', textTransform: 'capitalize' }}>
             Status: {route.status}

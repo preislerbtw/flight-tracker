@@ -1,6 +1,11 @@
-import { useAirportWeather } from '../hooks/useAirportWeather.js';
+import { useAirportWeather } from '../hooks/useAirportWeather';
 
-export function AirportWeatherPanel({ icaoCode, label }) {
+interface Props {
+  icaoCode: string;
+  label: string;
+}
+
+export function AirportWeatherPanel({ icaoCode, label }: Props) {
   const { metar, taf, loading } = useAirportWeather(icaoCode);
 
   if (!icaoCode) return null;
@@ -16,9 +21,7 @@ export function AirportWeatherPanel({ icaoCode, label }) {
         )}
       </div>
 
-      {loading && (
-        <div className="airport-weather__loading">Carregando METAR…</div>
-      )}
+      {loading && <div className="airport-weather__loading">Carregando METAR…</div>}
 
       {!loading && !metar && (
         <div className="airport-weather__empty">

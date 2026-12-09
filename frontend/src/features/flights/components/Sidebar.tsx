@@ -1,42 +1,38 @@
 import { useState } from 'react';
-import { useLocalStorage } from '../../../shared/hooks/useLocalStorage.js';
-import { Storage } from '../../../shared/utils/storage.js';
-import { FlightCard } from './FlightCard.jsx';
+import type { Flight, HistoryEntry } from '../../../types';
+import { useUserData } from '../../../shared/context/UserDataContext';
+import { FlightCard } from './FlightCard';
 
-export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
-  const [activeTab, setActiveTab] = useState('live');
+interface Props {
+  flights: Flight[];
+  selectedFlight: Flight | null;
+  onSelectFlight: (flight: Flight | null) => void;
+  onFavoriteToggle: (flight: Flight) => void;
+  loading: boolean;
+}
 
-  // estado de favoritos e histórico sincronizado com localstorage
-  const [favorites, setFavorites] = useLocalStorage(Storage.KEYS.FAVORITES, []);
-  const [history,   setHistory  ] = useLocalStorage(Storage.KEYS.HISTORY,   []);
+type Tab = 'live' | 'favorites' | 'history';
 
-  function handleFavoriteToggle(flight) {
-    if (Storage.isFavorite(flight.icao24)) {
-      const updated = Storage.removeFavorite(flight.icao24);
-      setFavorites(updated);
-    } else {
-      const updated = Storage.addFavorite(flight);
-      setFavorites(updated);
-    }
-  }
+export function Sidebar({ flights, selectedFlight, onSelectFlight, onFavoriteToggle, loading }: Props) {
+  const [activeTab, setActiveTab] = useState<Tab>('live');
+
+  // favoritos e histórico vêm do PostgreSQL (via contexto compartilhado)
+  const { favorites, history, isFavorite, clearHistory } = useUserData();
 
   function handleClearHistory() {
-    const updated = Storage.clearHistory();
-    setHistory(updated);
+    clearHistory().catch((err) => console.error('[Sidebar] limpar histórico:', err));
   }
 
   // ao clicar num item do histórico, tenta selecionar nos voos ativos
-  function handleHistoryClick(entry) {
-    const found = flights.find(f =>
-      f.callsign?.trim().toUpperCase() === entry.query ||
-      f.icao24   === entry.icao24
+  function handleHistoryClick(entry: HistoryEntry) {
+    const found = flights.find(
+      (f) => f.callsign?.trim().toUpperCase() === entry.query || f.icao24 === entry.icao24,
     );
     if (found) onSelectFlight(found);
   }
 
   return (
     <aside className="app-sidebar">
-      {/* abas */}
       <div className="sidebar__tabs">
         <button
           className={`sidebar__tab ${activeTab === 'live' ? 'active' : ''}`}
@@ -51,9 +47,7 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
           onClick={() => setActiveTab('favorites')}
         >
           Favoritos
-          {favorites.length > 0 && (
-            <span className="sidebar__count">{favorites.length}</span>
-          )}
+          {favorites.length > 0 && <span className="sidebar__count">{favorites.length}</span>}
         </button>
 
         <button
@@ -61,16 +55,13 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
           onClick={() => setActiveTab('history')}
         >
           Histórico
-          {history.length > 0 && (
-            <span className="sidebar__count">{history.length}</span>
-          )}
+          {history.length > 0 && <span className="sidebar__count">{history.length}</span>}
         </button>
       </div>
 
-      {/* Conteúdo */}
       <div className="sidebar__body">
 
-        {/* ── Aba: Ao vivo ── */}
+        {/* ── aba: ao vivo ── */}
         {activeTab === 'live' && (
           <>
             {loading && flights.length === 0 ? (
@@ -85,34 +76,32 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
               </div>
             ) : (
               flights
-                .filter(f => f.latitude && f.longitude)
+                .filter((f) => f.latitude && f.longitude)
                 .slice(0, 80) // limita para performance na UI
-                .map(flight => (
+                .map((flight) => (
                   <FlightCard
                     key={flight.icao24}
                     flight={flight}
                     isActive={selectedFlight?.icao24 === flight.icao24}
                     onSelect={onSelectFlight}
-                    onFavoriteToggle={handleFavoriteToggle}
-                    isFav={Storage.isFavorite(flight.icao24)}
+                    onFavoriteToggle={onFavoriteToggle}
+                    isFav={isFavorite(flight.icao24)}
                   />
                 ))
             )}
           </>
         )}
 
-        {/* ── aba: Favoritos ── */}
+        {/* ── aba: favoritos ── */}
         {activeTab === 'favorites' && (
           <>
             {favorites.length === 0 ? (
               <div className="sidebar__empty">
-                {/*<div className="sidebar__empty-icon">♥</div>*/}
                 <p>Nenhum favorito salvo ainda.</p>
               </div>
             ) : (
-              favorites.map(fav => {
-                // tenta encontrar nos voos ao vivo
-                const live = flights.find(f => f.icao24 === fav.icao24);
+              favorites.map((fav) => {
+                const live = flights.find((f) => f.icao24 === fav.icao24);
 
                 return live ? (
                   <FlightCard
@@ -120,25 +109,21 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
                     flight={live}
                     isActive={selectedFlight?.icao24 === fav.icao24}
                     onSelect={onSelectFlight}
-                    onFavoriteToggle={handleFavoriteToggle}
+                    onFavoriteToggle={onFavoriteToggle}
                     isFav={true}
                   />
                 ) : (
                   // voo não está mais ao vivo
-                  <div
-                    key={fav.icao24}
-                    className="flight-card"
-                    style={{ opacity: 0.5 }}
-                  >
+                  <div key={fav.icao24} className="flight-card" style={{ opacity: 0.5 }}>
                     <div className="flight-card__header">
                       <span className="flight-card__callsign">{fav.callsign}</span>
                       <span className="badge badge--unknown">Offline</span>
                     </div>
                     <div style={{ fontSize: 11, color: 'var(--color-text-muted)', marginTop: 4 }}>
-                      {fav.originCountry} · {fav.icao24?.toUpperCase()}
+                      {fav.originCountry ?? 'Desconhecido'} · {fav.icao24.toUpperCase()}
                     </div>
                     <div style={{ fontSize: 10, color: 'var(--color-text-muted)', marginTop: 6 }}>
-                      Salvo em {new Date(fav.savedAt).toLocaleDateString('pt-BR')}
+                      Salvo em {new Date(fav.createdAt).toLocaleDateString('pt-BR')}
                     </div>
                   </div>
                 );
@@ -147,7 +132,7 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
           </>
         )}
 
-        {/* ── aba: Histórico ── */}
+        {/* ── aba: histórico ── */}
         {activeTab === 'history' && (
           <>
             {history.length === 0 ? (
@@ -167,7 +152,7 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
                   </button>
                 </div>
 
-                {history.map(entry => (
+                {history.map((entry) => (
                   <div
                     key={entry.id}
                     className="flight-card"
@@ -176,12 +161,10 @@ export function Sidebar({ flights, selectedFlight, onSelectFlight, loading }) {
                     tabIndex={0}
                   >
                     <div className="flight-card__header">
-                      <span className="flight-card__callsign text-mono">
-                        {entry.query}
-                      </span>
+                      <span className="flight-card__callsign text-mono">{entry.query}</span>
                       <span style={{ fontSize: 11, color: 'var(--color-text-muted)', fontFamily: 'var(--font-mono)' }}>
                         {new Date(entry.searchedAt).toLocaleTimeString('pt-BR', {
-                          hour: '2-digit', minute: '2-digit'
+                          hour: '2-digit', minute: '2-digit',
                         })}
                       </span>
                     </div>
